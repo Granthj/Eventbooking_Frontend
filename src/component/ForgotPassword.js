@@ -10,6 +10,7 @@ const ForgotPassword = () => {
     const [child, setChild] = useState(true);
     const [email, setEmail] = useState('');
     const [emailError, setEmailError] = useState(false);
+    const [sendError, setSendError] = useState('');
     const [isLoading, setIsLoading] = useState(false);
     const [resend_Otp, setResend_Otp] = useState(false);
     const [otpMatched, setOtpMatched] = useState(false);
@@ -20,6 +21,7 @@ const ForgotPassword = () => {
     const navigate = useNavigate();
     const handleEmail = (e) => {
         setEmailError(false);
+        setSendError('');
         setEmail(e.target.value);
     };
     const verifyOtp = (otp) => {
@@ -77,6 +79,7 @@ const ForgotPassword = () => {
     }, [sessionToken]);
     const sendEmail = async () => {
         setIsLoading(true);
+        setSendError('');
         const sendEmailData = {
             query: `
                 query{
@@ -94,27 +97,22 @@ const ForgotPassword = () => {
         }).then((response) => {
             return response.json();
         }).then((data) => {
-            if (!resend_Otp) {
-                if (data.errors) {
-                    const isEmailError = data.errors.some(err =>
-                        err.message.toLowerCase().includes('Email')
-                    );
-
-                    if (isEmailError) {
-                        setEmailError(true);
-                        setIsLoading(false);
-                    }
-                    throw new Error(data.errors[0].message);
+            if (data.errors) {
+                const msg = data.errors[0].message;
+                if (msg.toLowerCase().includes('email not found')) {
+                    setEmailError(true);
                 }
-                else {
-                    setEmailError(false);
-                    setSendOtp(true);
-                }
+                setSendError(msg);
+            }
+            else {
+                setEmailError(false);
+                setSendOtp(true);
             }
             setResend_Otp(false);
         })
             .catch(err => {
-                setEmailError(true);
+                setSendError('Could not reach the server. Please try again.');
+                setResend_Otp(false);
             })
             .finally(() => {
                 setIsLoading(false);
@@ -208,7 +206,7 @@ const ForgotPassword = () => {
                                                 onChange={handleEmail}
                                                 value={email}
                                             />
-                                            {!resend_Otp && emailError && (
+                                            {sendError && (
                                                 <div
                                                     className="text-danger small w-100"
                                                     style={{
@@ -217,7 +215,7 @@ const ForgotPassword = () => {
                                                         left: '0'
                                                     }}
                                                 >
-                                                    Incorrect email. Please try again.
+                                                    {sendError}
                                                 </div>
                                             )}
                                         </div>
@@ -295,6 +293,9 @@ const ForgotPassword = () => {
                                                 </Button>
                                             </Modal.Footer>
                                         </Modal>)}
+                                    {sendError && (
+                                        <div className="text-danger small mb-2">{sendError}</div>
+                                    )}
                                     <div className="mb-3">
                                         {isDisabled ? (
                                             <button
